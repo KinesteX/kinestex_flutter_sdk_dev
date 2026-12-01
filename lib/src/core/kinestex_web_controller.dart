@@ -348,12 +348,21 @@ class KinesteXWebViewController {
   }
 
   /// Handle navigation (back button, etc.)
+  ///
+  /// The WebView can be disposed while canGoBack() is awaited (a second back
+  /// press, the host closing the view), which clears _webViewController. So the
+  /// controller is read once, and a WebView gone by then lets the route pop.
   Future<bool> onBackPressed() async {
-    if (_webViewController == null) return true;
+    final controller = _webViewController;
+    if (controller == null) return true;
 
-    if (await _webViewController!.canGoBack()) {
-      await _webViewController!.goBack();
-      return false; // Don't pop the route
+    try {
+      if (await controller.canGoBack() && _webViewController == controller) {
+        await controller.goBack();
+        return false; // Don't pop the route
+      }
+    } catch (e) {
+      _logger.error('Back navigation failed', e);
     }
 
     return true; // Allow pop
